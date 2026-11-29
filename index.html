@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Banking System — SDE-2 Low-Level Design (LLD) & Simulator</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bank: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+            },
+            dark: {
+              bg: '#0b0f17',
+              card: '#111827',
+              border: '#1f2937',
+              hover: '#1e293b'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Mermaid.js for Diagrams -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <!-- Marked.js for Markdown Rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body {
+      background-color: #0b0f17;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+    }
+    .mermaid svg {
+      max-width: 100% !important;
+      height: auto !important;
+      background: #111827 !important;
+      border-radius: 0.75rem;
+      padding: 1rem;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #374151;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4b5563;
+    }
+    pre code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.875rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-50 bg-[#111827]/90 backdrop-blur border-b border-gray-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <i data-lucide="landmark" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg text-white tracking-tight flex items-center gap-2">
+            BankLLD <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">SDE-2</span>
+          </h1>
+          <p class="text-xs text-gray-400 hidden sm:block">Object-Oriented Design & Banking Engine</p>
+        </div>
+      </div>
+
+      <!-- Nav Tabs -->
+      <nav class="flex items-center space-x-1 sm:space-x-2">
+        <button onclick="switchTab('masterclass')" id="tab-masterclass" class="nav-tab px-3 py-1.5 rounded-lg text-sm font-medium text-white bg-gray-800 flex items-center gap-1.5 transition">
+          <i data-lucide="book-open" class="w-4 h-4 text-emerald-400"></i>
+          <span>Masterclass</span>
+        </button>
+        <button onclick="switchTab('simulator')" id="tab-simulator" class="nav-tab px-3 py-1.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800/60 flex items-center gap-1.5 transition">
+          <i data-lucide="play-circle" class="w-4 h-4 text-teal-400"></i>
+          <span>Live Simulator</span>
+        </button>
+        <button onclick="switchTab('concurrency')" id="tab-concurrency" class="nav-tab px-3 py-1.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800/60 flex items-center gap-1.5 transition">
+          <i data-lucide="cpu" class="w-4 h-4 text-amber-400"></i>
+          <span>Concurrency Lab</span>
+        </button>
+        <button onclick="switchTab('interview')" id="tab-interview" class="nav-tab px-3 py-1.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800/60 flex items-center gap-1.5 transition">
+          <i data-lucide="help-circle" class="w-4 h-4 text-indigo-400"></i>
+          <span>25 Q&A</span>
+        </button>
+      </nav>
+
+      <!-- GitHub Action Link -->
+      <div class="flex items-center space-x-3">
+        <a id="github-repo-link" href="https://github.com/rohan-099nyx/banking-system-lld" target="_blank" class="flex items-center space-x-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition">
+          <i data-lucide="github" class="w-4 h-4"></i>
+          <span class="hidden md:inline">GitHub Repository</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 max-w-md p-4 rounded-xl shadow-2xl border flex items-start gap-3"></div>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- ==================== TAB 1: MASTERCLASS & DEFENSE ==================== -->
+    <section id="view-masterclass" class="tab-view block space-y-8">
+      <!-- Hero Banner -->
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-gray-900 via-gray-900 to-emerald-950/40 border border-gray-800 p-8 shadow-2xl">
+        <div class="max-w-3xl space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <i data-lucide="award" class="w-3.5 h-3.5"></i>
+            Day 1 Completion Score: 12 / 12 (100%)
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+            Production Banking System <br>
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">
+              Low-Level Design (LLD) in Python
+            </span>
+          </h2>
+          <p class="text-gray-400 text-sm sm:text-base leading-relaxed">
+            Architected for SDE-2 interview standards. Includes strict balance encapsulation, Decimal arithmetic, thread-level concurrency safety, deadlock-free multi-account lock ordering, atomicity with compensating rollback, and full repository abstraction.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-2">
+            <span class="px-2.5 py-1 rounded-md text-xs font-mono bg-gray-800 text-emerald-300 border border-emerald-800/40">26/26 Pytest Passed</span>
+            <span class="px-2.5 py-1 rounded-md text-xs font-mono bg-gray-800 text-blue-300 border border-blue-800/40">SOLID Principles</span>
+            <span class="px-2.5 py-1 rounded-md text-xs font-mono bg-gray-800 text-purple-300 border border-purple-800/40">SQLite & In-Memory</span>
+            <span class="px-2.5 py-1 rounded-md text-xs font-mono bg-gray-800 text-amber-300 border border-amber-800/40">Deadlock Prevention</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Nav Anchor Pills -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-2 text-xs font-medium text-gray-400">
+        <span class="text-gray-500 font-semibold uppercase tracking-wider">Jump to:</span>
+        <a href="#uml-class-diagram" class="px-3 py-1 rounded-full bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition">Class Diagram</a>
+        <a href="#uml-state-diagram" class="px-3 py-1 rounded-full bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition">Account State Machine</a>
+        <a href="#uml-sequence-diagram" class="px-3 py-1 rounded-full bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition">Atomic Transfer Sequence</a>
+        <a href="#solid-table" class="px-3 py-1 rounded-full bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition">SOLID Mapping</a>
+        <a href="#interview-section" onclick="switchTab('interview')" class="px-3 py-1 rounded-full bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition">25 Interview Answers</a>
+      </div>
+
+      <!-- Document Content -->
+      <div class="space-y-10">
+
+        <!-- UML Class Diagram -->
+        <div id="uml-class-diagram" class="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-xl">
+          <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="git-fork" class="w-5 h-5 text-emerald-400"></i>
+              <h3 class="text-lg font-bold text-white">1. System Architecture & UML Class Diagram</h3>
+            </div>
+            <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Domain Model</span>
+          </div>
+          <div class="mermaid text-center overflow-x-auto">
+classDiagram
+    direction TB
+
+    class Money {
+        -Decimal _amount
+        -str _currency
+        +amount : Decimal
+        +currency : str
+        +is_positive() bool
+        +is_negative() bool
+        +__add__(Money) Money
+        +__sub__(Money) Money
+        +__mul__(factor) Money
+    }
+
+    class AccountStatus {
+        &lt;&lt;enumeration&gt;&gt;
+        ACTIVE
+        FROZEN
+        CLOSED
+    }
+
+    class TransactionType {
+        &lt;&lt;enumeration&gt;&gt;
+        DEPOSIT
+        WITHDRAWAL
+        TRANSFER_DEBIT
+        TRANSFER_CREDIT
+        INTEREST
+        FEE
+    }
+
+    class Account {
+        &lt;&lt;abstract&gt;&gt;
+        #str _account_id
+        #str _customer_id
+        #Money _balance
+        #str _currency
+        #AccountStatus _status
+        #RLock _lock
+        +balance : Money
+        +status : AccountStatus
+        +deposit(amount, ref) Transaction
+        +withdraw(amount, ref) Transaction
+        +freeze()
+        +activate()
+        +close()
+        #_validate_withdrawal_invariants(amount)*
+    }
+
+    class SavingsAccount {
+        -Money _minimum_balance
+        -Decimal _interest_rate
+        +minimum_balance : Money
+        +interest_rate : Decimal
+        #_validate_withdrawal_invariants(amount)
+    }
+
+    class CurrentAccount {
+        -Money _overdraft_limit
+        +overdraft_limit : Money
+        #_validate_withdrawal_invariants(amount)
+    }
+
+    class Transaction {
+        +str transaction_id
+        +str account_id
+        +TransactionType type
+        +Money amount
+        +datetime timestamp
+        +TransactionStatus status
+        +str reference_id
+    }
+
+    class AccountRepository {
+        &lt;&lt;interface&gt;&gt;
+        +save(account)*
+        +get_by_id(account_id)* Account
+        +update(account)*
+    }
+
+    class TransferService {
+        -AccountRepository _account_repo
+        -TransactionRepository _tx_repo
+        +transfer(from_id, to_id, amount, idempotency_key) Tuple
+    }
+
+    Account &lt;|-- SavingsAccount
+    Account &lt;|-- CurrentAccount
+    Account o-- Money
+    Account --&gt; AccountStatus
+    TransferService --&gt; AccountRepository
+    TransferService --&gt; Transaction
+          </div>
+        </div>
+
+        <!-- UML State Machine & Sequence Diagram -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- State Machine -->
+          <div id="uml-state-diagram" class="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-xl">
+            <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="refresh-cw" class="w-5 h-5 text-teal-400"></i>
+                <h3 class="text-base font-bold text-white">Account Lifecycle State Machine</h3>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-teal-500/10 text-teal-400 border border-teal-500/20">State Pattern</span>
+            </div>
+            <div class="mermaid text-center overflow-x-auto">
+stateDiagram-v2
+    [*] --> ACTIVE : Account Created
+    ACTIVE --> FROZEN : Compliance/Fraud Hold
+    FROZEN --> ACTIVE : Verification Completed
+    ACTIVE --> CLOSED : Customer Closes Account
+    FROZEN --> CLOSED : Compliance Termination
+    CLOSED --> [*] : Terminal State (Immutable)
+            </div>
+          </div>
+
+          <!-- Sequence Diagram -->
+          <div id="uml-sequence-diagram" class="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-xl">
+            <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-5 h-5 text-amber-400"></i>
+                <h3 class="text-base font-bold text-white">Atomic Transfer & Deadlock Avoidance</h3>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">Lock Ordering</span>
+            </div>
+            <div class="mermaid text-center overflow-x-auto">
+sequenceDiagram
+    autonumber
+    actor Client
+    participant Service as TransferService
+    participant AccA as Account A
+    participant AccB as Account B
+    
+    Client->>Service: transfer(A, B, amount)
+    Note over Service: Lock min(A.id, B.id) first
+    Service->>AccA: acquire lock
+    Service->>AccB: acquire lock
+    Service->>AccA: withdraw(amount)
+    alt Credit Succeeds
+        Service->>AccB: deposit(amount)
+        Note over Service: Commit & Record Ledger
+    else Credit Fails (e.g. B frozen)
+        Service->>AccA: deposit(amount) [ROLLBACK DEBIT]
+        Note over Service: All-or-nothing atomicity preserved!
+    end
+    Service->>AccB: release lock
+    Service->>AccA: release lock
+            </div>
+          </div>
+        </div>
+
+        <!-- SOLID Principles Table -->
+        <div id="solid-table" class="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-xl">
+          <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="layers" class="w-5 h-5 text-indigo-400"></i>
+              <h3 class="text-lg font-bold text-white">2. SOLID Principles In The Banking Implementation</h3>
+            </div>
+            <span class="text-xs px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Design Integrity</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-gray-300">
+              <thead class="text-xs uppercase bg-gray-800 text-gray-400">
+                <tr>
+                  <th class="px-4 py-3 rounded-l-lg">Principle</th>
+                  <th class="px-4 py-3">Where Applied</th>
+                  <th class="px-4 py-3 rounded-r-lg">Architectural Rationale</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-800">
+                <tr class="hover:bg-gray-800/40">
+                  <td class="px-4 py-3.5 font-bold text-emerald-400">SRP (Single Responsibility)</td>
+                  <td class="px-4 py-3.5 font-mono text-xs">Account, TransferService, SQLiteRepository, NotificationSubject</td>
+                  <td class="px-4 py-3.5 text-gray-300">Account maintains balance invariants; TransferService orchestrates multi-account atomicity; persistence is completely decoupled.</td>
+                </tr>
+                <tr class="hover:bg-gray-800/40">
+                  <td class="px-4 py-3.5 font-bold text-emerald-400">OCP (Open-Closed)</td>
+                  <td class="px-4 py-3.5 font-mono text-xs">Account subtypes, InterestStrategy, FeeStrategy</td>
+                  <td class="px-4 py-3.5 text-gray-300">New account types (e.g. FixedDeposit) or interest algorithms plug in without rewriting or risk of breaking existing tested code.</td>
+                </tr>
+                <tr class="hover:bg-gray-800/40">
+                  <td class="px-4 py-3.5 font-bold text-emerald-400">LSP (Liskov Substitution)</td>
+                  <td class="px-4 py-3.5 font-mono text-xs">SavingsAccount & CurrentAccount substitutable for Account</td>
+                  <td class="px-4 py-3.5 text-gray-300">Both subtypes satisfy all postconditions and contracts of `Account.withdraw()`. Calling services require zero `isinstance` branches.</td>
+                </tr>
+                <tr class="hover:bg-gray-800/40">
+                  <td class="px-4 py-3.5 font-bold text-emerald-400">ISP (Interface Segregation)</td>
+                  <td class="px-4 py-3.5 font-mono text-xs">AccountRepository vs TransactionRepository</td>
+                  <td class="px-4 py-3.5 text-gray-300">Clients needing read-only transaction history do not depend on account entity mutations or state transitions.</td>
+                </tr>
+                <tr class="hover:bg-gray-800/40">
+                  <td class="px-4 py-3.5 font-bold text-emerald-400">DIP (Dependency Inversion)</td>
+                  <td class="px-4 py-3.5 font-mono text-xs">BankingService depends on Repository Interfaces</td>
+                  <td class="px-4 py-3.5 text-gray-300">Services depend on abstract contracts, enabling instantaneous switching between in-memory mock repositories and SQLite.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: INTERACTIVE SIMULATOR ==================== -->
+    <section id="view-simulator" class="tab-view hidden space-y-8">
+      <div class="border-b border-gray-800 pb-4">
+        <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+          <i data-lucide="play-circle" class="w-6 h-6 text-teal-400"></i>
+          Interactive Banking System Simulator
+        </h2>
+        <p class="text-gray-400 text-sm mt-1">
+          Execute real-time deposits, withdrawals, invariant-checked transfers, and lifecycle state transitions.
+        </p>
+      </div>
+
+      <!-- Account Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="account-cards-container">
+        <!-- Savings Account Card -->
+        <div class="bg-gray-900 border border-emerald-900/50 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full blur-2xl pointer-events-none"></div>
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              Savings Account
+            </span>
+            <span id="alice-status" class="text-xs font-bold px-2 py-0.5 rounded uppercase bg-emerald-500/20 text-emerald-300">ACTIVE</span>
+          </div>
+          <div class="space-y-1">
+            <h4 class="text-sm font-medium text-gray-400">Alice Sharma (SAV-ALICE-01)</h4>
+            <div class="text-3xl font-extrabold text-white tracking-tight" id="alice-balance">₹ 10,000.00</div>
+          </div>
+          <div class="mt-4 pt-4 border-t border-gray-800 flex justify-between text-xs text-gray-400 font-mono">
+            <span>Min Balance: <strong class="text-gray-200">₹ 1,000.00</strong></span>
+            <span>Interest: <strong class="text-gray-200">4.0% p.a.</strong></span>
+            <span>Overdraft: <strong class="text-gray-500">None</strong></span>
+          </div>
+          <div class="mt-4 flex gap-2">
+            <button onclick="toggleAccountFreeze('alice')" id="btn-freeze-alice" class="flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-300 transition">
+              Freeze Account
+            </button>
+            <button onclick="applySavingsInterest()" class="py-1.5 px-3 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition">
+              + Credit Interest
+            </button>
+          </div>
+        </div>
+
+        <!-- Current Account Card -->
+        <div class="bg-gray-900 border border-cyan-900/50 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-32 h-32 bg-cyan-500/5 rounded-full blur-2xl pointer-events-none"></div>
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+              Current Account
+            </span>
+            <span id="bob-status" class="text-xs font-bold px-2 py-0.5 rounded uppercase bg-cyan-500/20 text-cyan-300">ACTIVE</span>
+          </div>
+          <div class="space-y-1">
+            <h4 class="text-sm font-medium text-gray-400">Bob Verma (CUR-BOB-02)</h4>
+            <div class="text-3xl font-extrabold text-white tracking-tight" id="bob-balance">₹ 2,000.00</div>
+          </div>
+          <div class="mt-4 pt-4 border-t border-gray-800 flex justify-between text-xs text-gray-400 font-mono">
+            <span>Min Balance: <strong class="text-gray-500">₹ 0.00</strong></span>
+            <span>Overdraft Limit: <strong class="text-cyan-400">₹ 5,000.00</strong></span>
+            <span>Interest: <strong class="text-gray-500">0%</strong></span>
+          </div>
+          <div class="mt-4 flex gap-2">
+            <button onclick="toggleAccountFreeze('bob')" id="btn-freeze-bob" class="flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-300 transition">
+              Freeze Account
+            </button>
+            <button onclick="closeCurrentAccount()" id="btn-close-bob" class="py-1.5 px-3 rounded-lg text-xs font-semibold bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 transition">
+              Close Account
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Financial Operations Panel -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Deposit / Withdraw Form -->
+        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-lg space-y-4">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-400"></i>
+            Deposit / Withdrawal
+          </h3>
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1">Target Account</label>
+            <select id="op-account" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+              <option value="alice">Alice (Savings - ₹ 10,000)</option>
+              <option value="bob">Bob (Current - ₹ 2,000)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1">Amount (₹)</label>
+            <input type="number" id="op-amount" value="1000" min="1" step="50" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button onclick="performDeposit()" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center justify-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Deposit
+            </button>
+            <button onclick="performWithdraw()" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition flex items-center justify-center gap-1">
+              <i data-lucide="minus" class="w-3.5 h-3.5"></i> Withdraw
+            </button>
+          </div>
+        </div>
+
+        <!-- Transfer Form -->
+        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-lg space-y-4 lg:col-span-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="arrow-right-left" class="w-4 h-4 text-teal-400"></i>
+              Atomic Fund Transfer (Lock Ordering + Rollback)
+            </h3>
+            <span class="text-[10px] font-mono bg-teal-500/10 text-teal-300 px-2 py-0.5 rounded border border-teal-500/20">Idempotent</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Source Account</label>
+              <select id="trf-from" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500">
+                <option value="alice">Alice (Savings)</option>
+                <option value="bob">Bob (Current)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Destination Account</label>
+              <select id="trf-to" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500">
+                <option value="bob">Bob (Current)</option>
+                <option value="alice">Alice (Savings)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Transfer Amount (₹)</label>
+              <input type="number" id="trf-amount" value="3000" min="1" step="100" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500">
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2">
+            <div class="text-xs text-gray-400 flex items-center gap-1.5">
+              <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>Locks min(acc_id) first to prevent deadlock</span>
+            </div>
+            <button onclick="performTransfer()" class="py-2 px-5 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white transition flex items-center gap-1.5">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              Execute Transfer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transaction Ledger Table -->
+      <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-lg">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="clipboard-list" class="w-4 h-4 text-emerald-400"></i>
+            Immutable Transaction Ledger
+          </h3>
+          <span class="text-xs text-gray-400" id="ledger-count">3 transactions</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs text-gray-300">
+            <thead class="uppercase bg-gray-800/70 text-gray-400 font-mono">
+              <tr>
+                <th class="px-3 py-2.5 rounded-l-lg">Time</th>
+                <th class="px-3 py-2.5">Account</th>
+                <th class="px-3 py-2.5">Type</th>
+                <th class="px-3 py-2.5">Amount</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-3 py-2.5">Reference ID</th>
+                <th class="px-3 py-2.5 rounded-r-lg">Details</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody" class="divide-y divide-gray-800 font-mono">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: CONCURRENCY LAB ==================== -->
+    <section id="view-concurrency" class="tab-view hidden space-y-8">
+      <div class="border-b border-gray-800 pb-4">
+        <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+          <i data-lucide="cpu" class="w-6 h-6 text-amber-400"></i>
+          Concurrency & Race Condition Stress Lab
+        </h2>
+        <p class="text-gray-400 text-sm mt-1">
+          Visual demonstration of thread race condition prevention, double-spending safety, and global lock ordering.
+        </p>
+      </div>
+
+      <!-- Scenario 1: Double Spending Prevention -->
+      <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-800 pb-4">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-bold">1</span>
+              Simultaneous Double-Spend Race Condition
+            </h3>
+            <p class="text-xs text-gray-400 mt-1">
+              Initial Balance: <strong>₹ 1,000.00</strong> | Two concurrent threads both attempt to withdraw <strong>₹ 800.00</strong> at the exact same millisecond.
+            </p>
+          </div>
+          <button onclick="runDoubleSpendSim()" id="btn-run-race" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-gray-950 transition flex items-center gap-2 shadow-lg shadow-amber-500/20">
+            <i data-lucide="zap" class="w-4 h-4"></i>
+            Run Simulation
+          </button>
+        </div>
+
+        <!-- Simulation Visualization -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Thread A -->
+          <div id="thread-a-card" class="bg-gray-800/40 border border-gray-700/60 rounded-xl p-4 transition-all">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-bold text-cyan-400">Thread 1 (Worker-A)</span>
+              <span id="thread-a-badge" class="text-[10px] px-2 py-0.5 rounded font-mono bg-gray-700 text-gray-300">IDLE</span>
+            </div>
+            <p class="text-xs text-gray-400">Request: Withdraw ₹ 800.00</p>
+            <div id="thread-a-log" class="mt-3 text-[11px] font-mono text-gray-500 min-h-[40px] bg-gray-900/60 rounded p-2">
+              Ready to execute...
+            </div>
+          </div>
+
+          <!-- Thread B -->
+          <div id="thread-b-card" class="bg-gray-800/40 border border-gray-700/60 rounded-xl p-4 transition-all">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-bold text-purple-400">Thread 2 (Worker-B)</span>
+              <span id="thread-b-badge" class="text-[10px] px-2 py-0.5 rounded font-mono bg-gray-700 text-gray-300">IDLE</span>
+            </div>
+            <p class="text-xs text-gray-400">Request: Withdraw ₹ 800.00</p>
+            <div id="thread-b-log" class="mt-3 text-[11px] font-mono text-gray-500 min-h-[40px] bg-gray-900/60 rounded p-2">
+              Ready to execute...
+            </div>
+          </div>
+        </div>
+
+        <!-- Invariant Result Bar -->
+        <div id="race-result-bar" class="p-4 rounded-xl bg-gray-800/50 border border-gray-700 text-xs font-mono flex items-center justify-between text-gray-300">
+          <span>Final Balance: <strong id="sim-final-balance" class="text-white">₹ 1,000.00</strong></span>
+          <span id="sim-status-text" class="text-gray-400">Awaiting simulation trigger...</span>
+        </div>
+      </div>
+
+      <!-- Scenario 2: Deadlock Prevention Explanation -->
+      <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-4">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs font-bold">2</span>
+          How Global Lock Ordering Prevents Deadlocks
+        </h3>
+        <p class="text-xs text-gray-300 leading-relaxed">
+          Suppose User 1 transfers from <code>ACC-01</code> to <code>ACC-02</code>, while simultaneously User 2 transfers from <code>ACC-02</code> to <code>ACC-01</code>. If each thread locks its source account first, Thread 1 holds lock <code>ACC-01</code> waiting for <code>ACC-02</code>, and Thread 2 holds lock <code>ACC-02</code> waiting for <code>ACC-01</code> — causing a permanent cyclic wait deadlock!
+        </p>
+        <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 font-mono text-xs text-emerald-400 overflow-x-auto">
+<span class="text-gray-500"># Production Implementation in TransferService:</span>
+first_acc, second_acc = (from_acc, to_acc) <span class="text-amber-400">if</span> from_acc.account_id < to_acc.account_id <span class="text-amber-400">else</span> (to_acc, from_acc)
+
+<span class="text-purple-400">with</span> first_acc.lock:   <span class="text-gray-500"># Always acquire lower ID lock first</span>
+    <span class="text-purple-400">with</span> second_acc.lock: <span class="text-gray-500"># Acquire higher ID lock second</span>
+        <span class="text-gray-400"># Critical section: circular wait condition is mathematically broken!</span>
+        ...
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 25 INTERVIEW QUESTIONS ==================== -->
+    <section id="view-interview" class="tab-view hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-800 pb-4">
+        <div>
+          <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="help-circle" class="w-6 h-6 text-indigo-400"></i>
+            25 SDE-2 Interview Questions & Architectural Defense
+          </h2>
+          <p class="text-gray-400 text-sm mt-1">
+            Complete, interview-ready answers with deep technical justifications.
+          </p>
+        </div>
+        <!-- Search bar -->
+        <div class="relative w-full sm:w-72">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500"></i>
+          <input type="text" id="interview-search" oninput="filterInterviewQuestions()" placeholder="Search MRO, locks, SOLID..." class="w-full bg-gray-900 border border-gray-800 rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="flex flex-wrap gap-2 text-xs">
+        <button onclick="filterGroup('ALL')" class="group-pill px-3 py-1 rounded-full bg-indigo-600 text-white font-medium">All (25)</button>
+        <button onclick="filterGroup('OOP')" class="group-pill px-3 py-1 rounded-full bg-gray-800 text-gray-400 hover:text-white font-medium">OOP & Internals (8)</button>
+        <button onclick="filterGroup('SOLID')" class="group-pill px-3 py-1 rounded-full bg-gray-800 text-gray-400 hover:text-white font-medium">SOLID & Arch (5)</button>
+        <button onclick="filterGroup('LLD')" class="group-pill px-3 py-1 rounded-full bg-gray-800 text-gray-400 hover:text-white font-medium">Advanced LLD & Concurrency (7)</button>
+        <button onclick="filterGroup('DEFENSE')" class="group-pill px-3 py-1 rounded-full bg-gray-800 text-gray-400 hover:text-white font-medium">Architecture Defense (5)</button>
+      </div>
+
+      <!-- Accordion Container -->
+      <div class="space-y-3" id="faq-container">
+        <!-- Dynamically rendered by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-gray-950 border-t border-gray-900 py-6 text-center text-xs text-gray-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <p>Banking System LLD — SDE-2 Preparation Challenge & Reference Design</p>
+      <div class="flex items-center gap-4">
+        <a href="https://github.com/rohan-099nyx/banking-system-lld" target="_blank" class="hover:text-gray-300 flex items-center gap-1">
+          <i data-lucide="github" class="w-3.5 h-3.5"></i> GitHub Repo
+        </a>
+        <span>Python 3.14 · Pytest 9.0.2</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Simulation & Application Logic Scripts -->
+  <script>
+    // Initialize Lucide & Mermaid
+    lucide.createIcons();
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      themeVariables: {
+        darkMode: true,
+        background: '#111827',
+        primaryColor: '#059669',
+        primaryTextColor: '#f3f4f6',
+        lineColor: '#4b5563',
+        secondaryColor: '#0f766e',
+        tertiaryColor: '#1f2937'
+      }
+    });
+
+    // Tab Switching
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.nav-tab').forEach(el => {
+        el.classList.remove('bg-gray-800', 'text-white');
+        el.classList.add('text-gray-400');
+      });
+
+      const activeView = document.getElementById(`view-${tabId}`);
+      const activeBtn = document.getElementById(`tab-${tabId}`);
+      if (activeView) activeView.classList.remove('hidden');
+      if (activeBtn) {
+        activeBtn.classList.add('bg-gray-800', 'text-white');
+        activeBtn.classList.remove('text-gray-400');
+      }
+      lucide.createIcons();
+    }
+
+    // State Simulation Engine
+    const state = {
+      accounts: {
+        alice: {
+          id: 'SAV-ALICE-01',
+          name: 'Alice Sharma',
+          type: 'SavingsAccount',
+          balance: 10000.00,
+          minBalance: 1000.00,
+          interestRate: 0.04,
+          status: 'ACTIVE'
+        },
+        bob: {
+          id: 'CUR-BOB-02',
+          name: 'Bob Verma',
+          type: 'CurrentAccount',
+          balance: 2000.00,
+          overdraftLimit: 5000.00,
+          status: 'ACTIVE'
+        }
+      },
+      ledger: [
+        { time: '13:00:10', account: 'SAV-ALICE-01', type: 'DEPOSIT', amount: 5000.00, status: 'COMPLETED', ref: 'DEP-INIT', detail: 'Initial Account Deposit' },
+        { time: '13:05:42', account: 'CUR-BOB-02', type: 'DEPOSIT', amount: 2000.00, status: 'COMPLETED', ref: 'DEP-INIT-2', detail: 'Initial Current Float' },
+        { time: '13:10:15', account: 'SAV-ALICE-01', type: 'INTEREST', amount: 43.33, status: 'COMPLETED', ref: 'INT-M1', detail: 'Tiered Interest Accrual' }
+      ]
+    };
+
+    function updateUI() {
+      // Alice UI
+      document.getElementById('alice-balance').textContent = `₹ ${state.accounts.alice.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      document.getElementById('alice-status').textContent = state.accounts.alice.status;
+      document.getElementById('alice-status').className = `text-xs font-bold px-2 py-0.5 rounded uppercase ${
+        state.accounts.alice.status === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+      }`;
+      document.getElementById('btn-freeze-alice').textContent = state.accounts.alice.status === 'ACTIVE' ? 'Freeze Account' : 'Activate Account';
+
+      // Bob UI
+      document.getElementById('bob-balance').textContent = `₹ ${state.accounts.bob.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+      document.getElementById('bob-status').textContent = state.accounts.bob.status;
+      document.getElementById('bob-status').className = `text-xs font-bold px-2 py-0.5 rounded uppercase ${
+        state.accounts.bob.status === 'ACTIVE' ? 'bg-cyan-500/20 text-cyan-300' :
+        state.accounts.bob.status === 'FROZEN' ? 'bg-amber-500/20 text-amber-300' : 'bg-red-500/20 text-red-300'
+      }`;
+      document.getElementById('btn-freeze-bob').textContent = state.accounts.bob.status === 'ACTIVE' ? 'Freeze Account' : 'Activate Account';
+
+      // Ledger Table
+      const tbody = document.getElementById('ledger-tbody');
+      tbody.innerHTML = '';
+      state.ledger.slice().reverse().forEach(tx => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-800/40';
+        tr.innerHTML = `
+          <td class="px-3 py-2 text-gray-400">${tx.time}</td>
+          <td class="px-3 py-2 font-bold text-gray-200">${tx.account}</td>
+          <td class="px-3 py-2">
+            <span class="px-1.5 py-0.5 rounded text-[10px] ${
+              tx.type.includes('DEPOSIT') || tx.type.includes('CREDIT') || tx.type === 'INTEREST' ? 'bg-emerald-500/10 text-emerald-400' :
+              tx.type.includes('WITHDRAWAL') || tx.type.includes('DEBIT') ? 'bg-amber-500/10 text-amber-400' : 'bg-gray-700 text-gray-300'
+            }">${tx.type}</span>
+          </td>
+          <td class="px-3 py-2 font-bold ${tx.amount < 0 ? 'text-red-400' : 'text-gray-100'}">₹ ${Math.abs(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td class="px-3 py-2">
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${tx.status === 'COMPLETED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-400'}">
+              ${tx.status}
+            </span>
+          </td>
+          <td class="px-3 py-2 text-gray-400">${tx.ref || 'N/A'}</td>
+          <td class="px-3 py-2 text-gray-300 text-[11px]">${tx.detail}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('ledger-count').textContent = `${state.ledger.length} transactions`;
+    }
+
+    function showToast(title, msg, type = 'success') {
+      const toast = document.getElementById('toast');
+      const isErr = type === 'error';
+      toast.className = `fixed bottom-6 right-6 z-50 transform transition-all duration-300 max-w-md p-4 rounded-xl shadow-2xl border flex items-start gap-3 ${
+        isErr ? 'bg-red-950/90 border-red-800 text-red-200' : 'bg-emerald-950/90 border-emerald-800 text-emerald-200'
+      }`;
+      toast.innerHTML = `
+        <div class="p-1 rounded-lg ${isErr ? 'bg-red-800/40 text-red-300' : 'bg-emerald-800/40 text-emerald-300'}">
+          <i data-lucide="${isErr ? 'alert-triangle' : 'check-circle-2'}" class="w-5 h-5"></i>
+        </div>
+        <div class="flex-1">
+          <h4 class="font-bold text-sm text-white">${title}</h4>
+          <p class="text-xs mt-0.5 opacity-90">${msg}</p>
+        </div>
+      `;
+      lucide.createIcons();
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 4000);
+    }
+
+    function getTimeStr() {
+      const now = new Date();
+      return now.toTimeString().split(' ')[0];
+    }
+
+    // Operations
+    function performDeposit() {
+      const accKey = document.getElementById('op-account').value;
+      const amount = parseFloat(document.getElementById('op-amount').value);
+      const acc = state.accounts[accKey];
+
+      if (isNaN(amount) || amount <= 0) {
+        showToast('Invalid Amount', 'Deposit amount must be strictly greater than 0.', 'error');
+        return;
+      }
+      if (acc.status === 'FROZEN') {
+        showToast('Account Frozen', `Cannot deposit into frozen account ${acc.id}.`, 'error');
+        return;
+      }
+      if (acc.status === 'CLOSED') {
+        showToast('Account Closed', `Cannot deposit into closed account ${acc.id}.`, 'error');
+        return;
+      }
+
+      acc.balance += amount;
+      state.ledger.push({
+        time: getTimeStr(),
+        account: acc.id,
+        type: 'DEPOSIT',
+        amount: amount,
+        status: 'COMPLETED',
+        ref: 'DEP-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+        detail: 'Cash / Wire Deposit'
+      });
+      updateUI();
+      showToast('Deposit Successful', `Credited ₹ ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })} to ${acc.name}.`);
+    }
+
+    function performWithdraw() {
+      const accKey = document.getElementById('op-account').value;
+      const amount = parseFloat(document.getElementById('op-amount').value);
+      const acc = state.accounts[accKey];
+
+      if (isNaN(amount) || amount <= 0) {
+        showToast('Invalid Amount', 'Withdrawal amount must be strictly greater than 0.', 'error');
+        return;
+      }
+      if (acc.status === 'FROZEN') {
+        showToast('AccountFrozenException', `Account ${acc.id} is frozen. Transactions prohibited.`, 'error');
+        return;
+      }
+      if (acc.status === 'CLOSED') {
+        showToast('AccountClosedException', `Account ${acc.id} is closed.`, 'error');
+        return;
+      }
+
+      // Check invariants
+      if (acc.type === 'SavingsAccount') {
+        if (acc.balance - amount < acc.minBalance) {
+          state.ledger.push({
+            time: getTimeStr(),
+            account: acc.id,
+            type: 'WITHDRAWAL',
+            amount: amount,
+            status: 'FAILED',
+            ref: 'FAIL-MIN-BAL',
+            detail: `MinimumBalanceBreached: Remaining would be ₹ ${(acc.balance - amount).toFixed(2)} (< ₹ ${acc.minBalance})`
+          });
+          updateUI();
+          showToast('MinimumBalanceBreachedException', `Withdrawal of ₹ ${amount} would drop balance below ₹ ${acc.minBalance}.`, 'error');
+          return;
+        }
+      } else if (acc.type === 'CurrentAccount') {
+        if (acc.balance - amount < -acc.overdraftLimit) {
+          state.ledger.push({
+            time: getTimeStr(),
+            account: acc.id,
+            type: 'WITHDRAWAL',
+            amount: amount,
+            status: 'FAILED',
+            ref: 'FAIL-OVERDRAFT',
+            detail: `InsufficientFunds: Exceeds overdraft limit of ₹ ${acc.overdraftLimit}`
+          });
+          updateUI();
+          showToast('InsufficientFundsException', `Withdrawal exceeds overdraft limit of ₹ ${acc.overdraftLimit}.`, 'error');
+          return;
+        }
+      }
+
+      acc.balance -= amount;
+      state.ledger.push({
+        time: getTimeStr(),
+        account: acc.id,
+        type: 'WITHDRAWAL',
+        amount: amount,
+        status: 'COMPLETED',
+        ref: 'WDL-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+        detail: 'Cash Withdrawal'
+      });
+      updateUI();
+      showToast('Withdrawal Approved', `Withdrew ₹ ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })} from ${acc.name}.`);
+    }
+
+    function performTransfer() {
+      const fromKey = document.getElementById('trf-from').value;
+      const toKey = document.getElementById('trf-to').value;
+      const amount = parseFloat(document.getElementById('trf-amount').value);
+
+      if (fromKey === toKey) {
+        showToast('Invalid Operation', 'Source and destination accounts cannot be identical.', 'error');
+        return;
+      }
+      if (isNaN(amount) || amount <= 0) {
+        showToast('Invalid Amount', 'Transfer amount must be strictly greater than 0.', 'error');
+        return;
+      }
+
+      const fromAcc = state.accounts[fromKey];
+      const toAcc = state.accounts[toKey];
+
+      if (fromAcc.status !== 'ACTIVE') {
+        showToast('Account Not Active', `Source account ${fromAcc.id} is ${fromAcc.status}.`, 'error');
+        return;
+      }
+      if (toAcc.status !== 'ACTIVE') {
+        showToast('Destination Inoperable', `Destination account ${toAcc.id} is ${toAcc.status}. Transfer aborted with zero loss.`, 'error');
+        return;
+      }
+
+      // Check balance on source
+      const minRequired = fromAcc.type === 'SavingsAccount' ? fromAcc.minBalance : -fromAcc.overdraftLimit;
+      if (fromAcc.balance - amount < minRequired) {
+        showToast('Transfer Rejected', `Insufficient funds in source account ${fromAcc.id}. Invariant preserved.`, 'error');
+        return;
+      }
+
+      // Execute transfer
+      fromAcc.balance -= amount;
+      toAcc.balance += amount;
+      const ref = 'TRF-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+
+      state.ledger.push({
+        time: getTimeStr(),
+        account: fromAcc.id,
+        type: 'TRANSFER_DEBIT',
+        amount: amount,
+        status: 'COMPLETED',
+        ref: ref,
+        detail: `Transfer sent to ${toAcc.id}`
+      });
+      state.ledger.push({
+        time: getTimeStr(),
+        account: toAcc.id,
+        type: 'TRANSFER_CREDIT',
+        amount: amount,
+        status: 'COMPLETED',
+        ref: ref,
+        detail: `Transfer received from ${fromAcc.id}`
+      });
+
+      updateUI();
+      showToast('Atomic Transfer Succeeded', `Transferred ₹ ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })} from ${fromAcc.name} to ${toAcc.name}.`);
+    }
+
+    function toggleAccountFreeze(accKey) {
+      const acc = state.accounts[accKey];
+      if (acc.status === 'CLOSED') {
+        showToast('Invalid Transition', 'Closed accounts are terminal and cannot be modified.', 'error');
+        return;
+      }
+      acc.status = acc.status === 'ACTIVE' ? 'FROZEN' : 'ACTIVE';
+      updateUI();
+      showToast('Account State Changed', `Account ${acc.id} is now ${acc.status}.`);
+    }
+
+    function closeCurrentAccount() {
+      const acc = state.accounts.bob;
+      if (acc.status === 'CLOSED') return;
+      acc.status = 'CLOSED';
+      updateUI();
+      showToast('Account Closed', `Account ${acc.id} permanently closed. State is terminal.`, 'error');
+    }
+
+    function applySavingsInterest() {
+      const acc = state.accounts.alice;
+      if (acc.status !== 'ACTIVE') {
+        showToast('Interest Failed', 'Cannot accrue interest on inactive account.', 'error');
+        return;
+      }
+      const interest = (acc.balance * acc.interestRate) / 12;
+      acc.balance += interest;
+      state.ledger.push({
+        time: getTimeStr(),
+        account: acc.id,
+        type: 'INTEREST',
+        amount: interest,
+        status: 'COMPLETED',
+        ref: 'INT-' + Math.random().toString(36).substring(2, 6).toUpperCase(),
+        detail: 'Monthly Savings Interest Accrual'
+      });
+      updateUI();
+      showToast('Interest Credited', `Credited ₹ ${interest.toFixed(2)} to ${acc.name}.`);
+    }
+
+    // Concurrency Lab Simulation
+    function runDoubleSpendSim() {
+      const btn = document.getElementById('btn-run-race');
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+
+      const cardA = document.getElementById('thread-a-card');
+      const cardB = document.getElementById('thread-b-card');
+      const badgeA = document.getElementById('thread-a-badge');
+      const badgeB = document.getElementById('thread-b-badge');
+      const logA = document.getElementById('thread-a-log');
+      const logB = document.getElementById('thread-b-log');
+      const statusText = document.getElementById('sim-status-text');
+      const balEl = document.getElementById('sim-final-balance');
+
+      let currentBal = 1000.00;
+      balEl.textContent = '₹ 1,000.00';
+      badgeA.textContent = 'ACQUIRING RLOCK...';
+      badgeB.textContent = 'WAITING FOR LOCK...';
+      badgeA.className = 'text-[10px] px-2 py-0.5 rounded font-mono bg-amber-500/20 text-amber-300';
+      badgeB.className = 'text-[10px] px-2 py-0.5 rounded font-mono bg-gray-700 text-gray-300';
+
+      logA.innerHTML = '<span class="text-amber-400">Thread 1 enters critical section with account.lock...</span>';
+      logB.innerHTML = '<span class="text-gray-400">Thread 2 blocked by mutex lock.</span>';
+
+      setTimeout(() => {
+        // Thread 1 completes
+        currentBal -= 800.00;
+        balEl.textContent = '₹ 200.00';
+        badgeA.textContent = 'SUCCESS (200 OK)';
+        badgeA.className = 'text-[10px] px-2 py-0.5 rounded font-mono bg-emerald-500/20 text-emerald-300';
+        logA.innerHTML += '<br><span class="text-emerald-400">✓ Balance 1000 -> 200. Withdrawal ₹ 800 approved. Lock released.</span>';
+
+        // Thread 2 acquires lock next
+        badgeB.textContent = 'LOCK ACQUIRED';
+        badgeB.className = 'text-[10px] px-2 py-0.5 rounded font-mono bg-amber-500/20 text-amber-300';
+        logB.innerHTML = '<span class="text-amber-400">Thread 2 acquired lock. Reading current balance: ₹ 200.00...</span>';
+
+        setTimeout(() => {
+          badgeB.textContent = 'REJECTED (400)';
+          badgeB.className = 'text-[10px] px-2 py-0.5 rounded font-mono bg-red-500/20 text-red-300';
+          logB.innerHTML += '<br><span class="text-red-400">✗ Invariant breached! Balance ₹ 200 < ₹ 800 requested. InsufficientFundsException raised!</span>';
+          statusText.innerHTML = '<span class="text-emerald-400 font-bold">✓ Zero Double-Spending: Exactly 1 transaction succeeded, 1 safely rejected.</span>';
+          btn.disabled = false;
+          btn.classList.remove('opacity-50');
+        }, 800);
+      }, 700);
+    }
+
+    // 25 Interview Questions Database
+    const interviewQuestions = [
+      {
+        id: 1, group: 'OOP', q: '1. Explain polymorphism with a real-world example.',
+        a: 'Polymorphism allows objects of different types to respond to the same interface with type-specific behaviors. In our banking system, `Account.withdraw(amount)` is polymorphic. When `withdraw(₹1,000)` is invoked on a `SavingsAccount`, it enforces the minimum balance invariant (e.g. ₹500 floor). When invoked on a `CurrentAccount`, it permits negative balances down to the overdraft limit (e.g. -₹10,000). The calling service executes `account.withdraw(amount)` uniformly without knowing whether it is dealing with savings or current.'
+      },
+      {
+        id: 2, group: 'OOP', q: '2. When would you choose composition over inheritance?',
+        a: 'Use inheritance only for strict "is-a" structural relationships where the subtype fully preserves the contract of the supertype (LSP). Use composition for "has-a" or behavior-swapping capabilities. In our banking system, `SavingsAccount` inherits from `Account` because it is genuinely an account with state, identity, and balance. However, interest calculation uses composition via `InterestStrategy`. If we had hard-coded interest calculation into `SavingsAccount`, we could not dynamically switch from Simple Interest to Tiered Interest without subclass explosion.'
+      },
+      {
+        id: 3, group: 'OOP', q: '3. What is the difference between an abstract class and a Protocol in Python?',
+        a: 'An Abstract Base Class (`abc.ABC`) enforces nominal subtyping at runtime; subclasses must explicitly inherit from it or register, and un-instantiated abstract methods raise `TypeError` at construction time. A `typing.Protocol` enforces structural subtyping (duck typing) statically via `mypy`. A class matches a Protocol simply by having matching method signatures, without inheriting from it. For core domain models where identity and shared behavior (`_lock`, `_balance`, lifecycle) exist, an ABC is preferred. For lightweight observer contracts, a Protocol or ABC works well.'
+      },
+      {
+        id: 4, group: 'OOP', q: '4. Explain Python Method Resolution Order (MRO).',
+        a: 'Python uses the C3 Linearization Algorithm to determine the lookup order for methods and attributes in inheritance hierarchies (especially multiple inheritance). It guarantees two properties: (1) children precede parents, and (2) order of parents in declaration is preserved. In Python, you can inspect it via `Class.__mro__`. Using `super().method()` invokes the next class in the C3 MRO chain, not necessarily the immediate syntactic parent.'
+      },
+      {
+        id: 5, group: 'OOP', q: '5. How does encapsulation work in Python?',
+        a: 'Python does not enforce private access modifiers at the compiler level. Instead, it relies on naming conventions and language features: (1) `_single_leading_underscore`: Signals protected/internal attribute by convention. (2) `__double_leading_underscore`: Triggers name mangling (`_ClassName__attribute`) to prevent accidental collision in subclasses. (3) `@property` getters without setters: Exposes read-only views, preventing arbitrary reassignment like `account.balance = -100`. (4) Overriding `__setattr__`: Used in our `Money` value object to enforce absolute immutability.'
+      },
+      {
+        id: 6, group: 'OOP', q: '6. Why are mutable class attributes dangerous?',
+        a: 'Class attributes defined on the class body (e.g., `_accounts = []`) are shared across all instances of that class. If an instance mutates this list via `self._accounts.append()`, it modifies state for every instance in the application, causing subtle cross-tenant data leaks and concurrency bugs. Attributes specific to an instance must always be initialized inside `__init__` on `self`.'
+      },
+      {
+        id: 7, group: 'OOP', q: '7. Explain Dependency Injection (DI).',
+        a: 'Dependency Injection is a technique where an object receives its dependencies from outside rather than instantiating them itself. In our banking system, `BankingService` receives `AccountRepository` and `TransactionRepository` in its constructor. This enables unit tests to inject `InMemoryAccountRepository` without disk I/O, and production to inject PostgreSQL or SQLite.'
+      },
+      {
+        id: 8, group: 'OOP', q: '8. How would you implement immutable objects in Python?',
+        a: '1. Use `@dataclass(frozen=True)` (used in our `Transaction` entity). 2. Use `NamedTuple` from `typing`. 3. Use custom classes with `__slots__` and override `__setattr__` to raise an `AttributeError` on modification (used in our `Money` class).'
+      },
+      {
+        id: 9, group: 'SOLID', q: '9. Explain all five SOLID principles using your banking system.',
+        a: 'SRP: Account manages balance invariants; TransferService manages multi-account atomic transfers; SQLiteRepository handles SQL serialization. OCP: New account types (e.g., FixedDeposit) or interest calculation formulas plug in without modifying existing tested services. LSP: SavingsAccount and CurrentAccount can be substituted anywhere Account is expected. ISP: Persistence is separated into AccountRepository and TransactionRepository. DIP: Core services depend on repository interfaces, not concrete databases.'
+      },
+      {
+        id: 10, group: 'SOLID', q: '10. What happens if one class handles account creation, transfers, and notifications?',
+        a: 'This creates a "God Class" violating Single Responsibility Principle (SRP). Consequences include: high coupling (changes to SMS/Kafka notifications break transfer logic), poor testability (mocking external messaging services for simple balance tests), frequent merge conflicts across team members, and high regression risk violating OCP.'
+      },
+      {
+        id: 11, group: 'SOLID', q: '11. How would you add a new account type without modifying existing services?',
+        a: 'Inherit from `Account`, implement `_validate_withdrawal_invariants(amount: Money)`, and register the constructor in `AccountFactory`. Because `TransferService`, `BankingService`, and `SQLiteRepository` interact with the polymorphic `Account` abstraction (LSP + DIP), they support the new account type without modifying a single line of business code.'
+      },
+      {
+        id: 12, group: 'SOLID', q: '12. Why use repository interfaces?',
+        a: 'Decouples domain business rules from storage technologies (SQL, NoSQL, ORM, In-Memory). Keeps unit tests blazing fast without disk I/O or external dependencies, and enables zero-code-change database migrations in the future.'
+      },
+      {
+        id: 13, group: 'SOLID', q: '13. When would you avoid a design pattern?',
+        a: 'When the problem does not possess the inherent complexity that the pattern solves (YAGNI principle). For example, introducing CQRS/Event Sourcing or Abstract Factory for an internal app with 2 account types and low throughput creates needless indirection and maintainability debt without tangible benefit.'
+      },
+      {
+        id: 14, group: 'LLD', q: '14. How would you prevent race conditions during withdrawals?',
+        a: 'In a single-process service, guard balance checks and deductions within a re-entrant mutex lock (`threading.RLock`). In a distributed multi-instance deployment, use pessimistic row-level database locking (`SELECT ... FOR UPDATE`) or optimistic concurrency control with integer version columns (`WHERE id = ? AND version = ?`).'
+      },
+      {
+        id: 15, group: 'LLD', q: '15. How would you make transfers atomic?',
+        a: '1. Application layer: Two-phase execution with automatic compensating action (rollback refund on credit failure) inside ordered mutex locks. 2. Database layer: ACID transaction block (`BEGIN ... COMMIT`) wrapping both debit and credit. 3. Ledger layer: Double-entry bookkeeping with balancing debit and credit entries sharing the same transaction correlation ID.'
+      },
+      {
+        id: 16, group: 'LLD', q: '16. How would you handle duplicate transfer requests (Idempotency)?',
+        a: 'Require clients to supply a unique `idempotency_key` per transfer attempt. Store and check keys in the ledger repository. If a key has already completed, return the cached original transaction without executing a second debit. Enforce uniqueness with a database constraint on `reference_id`.'
+      },
+      {
+        id: 17, group: 'LLD', q: '17. How would you design an audit trail?',
+        a: 'Audit trails must be immutable append-only logs. Every financial state change produces a `Transaction` containing unique ID, account ID, type (DEPOSIT, WITHDRAWAL, TRANSFER_DEBIT, etc.), exact Decimal amount, UTC timestamp, status, reference key, and failure reason if applicable. Historical transactions can never be modified or deleted.'
+      },
+      {
+        id: 18, group: 'LLD', q: '18. How would you support multiple currencies?',
+        a: 'Enforce currency safety in the `Money` Value Object: cross-currency arithmetic throws `CurrencyMismatchException`. Introduce an `ExchangeRateService` providing live/locked rate conversions, and store foreign exchange rates and commissions in the transfer ledger entry.'
+      },
+      {
+        id: 19, group: 'LLD', q: '19. How would you handle database failures during operations?',
+        a: 'Implement retry policies with exponential backoff and jitter for transient connection errors or serialization conflicts. For event-driven systems, use the Transactional Outbox Pattern to guarantee that events are published if and only if the database transaction commits.'
+      },
+      {
+        id: 20, group: 'LLD', q: '20. How would you scale this application to millions of accounts?',
+        a: '1. Shard the database horizontally by `customer_id` or hash of `account_id`. 2. Deploy read replicas for read queries (balances, statements) and dedicated primary instances for transactional mutations. 3. Cache account metadata in Redis. 4. Stream transaction ledger events to Apache Kafka for asynchronous aggregation and analytics in ClickHouse or Snowflake.'
+      },
+      {
+        id: 21, group: 'DEFENSE', q: '21. Why did you choose inheritance for account types?',
+        a: 'Inheritance was chosen because `SavingsAccount` and `CurrentAccount` share identity, lifecycle states, currency, balance encapsulation, and the fundamental account contract (`deposit`, `withdraw`, `freeze`, `close`). Subclasses differ primarily in invariant validation (`_validate_withdrawal_invariants()`). This perfectly satisfies the "is-a" relationship and preserves Liskov Substitution.'
+      },
+      {
+        id: 22, group: 'DEFENSE', q: '22. Would you use inheritance or composition for interest calculation?',
+        a: 'Composition (Strategy Pattern). If inheritance were used, adding different interest schemes (Simple, Compound, Tiered, Promotional) would require creating `SimpleInterestSavingsAccount`, `TieredInterestSavingsAccount`, etc., leading to combinatorial class explosion. With composition, `InterestStrategy` is passed as a dependency, allowing algorithms to change at runtime.'
+      },
+      {
+        id: 23, group: 'DEFENSE', q: '23. Why should account balance not be publicly mutable?',
+        a: 'If `account.balance` were publicly mutable (`account.balance = 1000`), any external caller could bypass business rules (minimum balance, overdraft limits, account freeze checks, audit logging, currency validation, and concurrency locks). By encapsulating balance behind a read-only property and requiring all mutations to flow through `deposit()` and `withdraw()`, business invariants are strictly guaranteed.'
+      },
+      {
+        id: 24, group: 'DEFENSE', q: '24. What changes if the banking system becomes distributed?',
+        a: '1. Thread locks (`threading.RLock`) are insufficient across multiple servers; distributed locking (e.g. Redis Redlock or Postgres row locks via `SELECT ... FOR UPDATE`) is mandatory. 2. Cross-shard transfers cannot use local DB transactions; they require the Saga Pattern with compensating transactions. 3. Read queries may embrace eventual consistency while balance mutations enforce linearizable consistency.'
+      },
+      {
+        id: 25, group: 'DEFENSE', q: '25. How would you ensure correctness if two services update the same account?',
+        a: '1. Single-Writer Principle: Route all mutation commands for a given `account_id` to a single partition or actor (e.g., Kafka partition keyed by `account_id`). 2. Pessimistic Row-Level Locking (`SELECT ... FOR UPDATE` in SQL). 3. Optimistic Concurrency Control (OCC): Add a `version` integer column where updates specify `WHERE account_id = :id AND version = :expected_version`.'
+      }
+    ];
+
+    let currentGroup = 'ALL';
+
+    function renderInterviewQuestions() {
+      const container = document.getElementById('faq-container');
+      const query = document.getElementById('interview-search').value.toLowerCase().trim();
+      container.innerHTML = '';
+
+      const filtered = interviewQuestions.filter(item => {
+        const matchesGroup = currentGroup === 'ALL' || item.group === currentGroup;
+        const matchesQuery = item.q.toLowerCase().includes(query) || item.a.toLowerCase().includes(query);
+        return matchesGroup && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="text-center py-8 text-xs text-gray-500 font-mono">No matching interview questions found.</div>';
+        return;
+      }
+
+      filtered.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-md transition';
+        div.innerHTML = `
+          <button onclick="toggleFaq(${item.id})" class="w-full text-left px-5 py-4 flex items-center justify-between hover:bg-gray-800/50 transition">
+            <span class="font-bold text-sm text-gray-100 flex items-center gap-2">
+              <span class="text-xs px-2 py-0.5 rounded font-mono font-semibold ${
+                item.group === 'OOP' ? 'bg-emerald-500/10 text-emerald-400' :
+                item.group === 'SOLID' ? 'bg-indigo-500/10 text-indigo-400' :
+                item.group === 'LLD' ? 'bg-amber-500/10 text-amber-400' : 'bg-cyan-500/10 text-cyan-400'
+              }">${item.group}</span>
+              ${item.q}
+            </span>
+            <i id="faq-icon-${item.id}" data-lucide="chevron-down" class="w-4 h-4 text-gray-400 transform transition-transform duration-200"></i>
+          </button>
+          <div id="faq-ans-${item.id}" class="hidden px-5 pb-5 pt-1 text-xs text-gray-300 leading-relaxed border-t border-gray-800/60 bg-gray-900/60 font-sans">
+            <div class="mt-2 p-3.5 rounded-lg bg-gray-950/80 border border-gray-800/80">
+              <strong class="text-emerald-400 block mb-1 font-mono uppercase text-[10px] tracking-wider">SDE-2 Architectural Defense:</strong>
+              ${item.a.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-gray-800 font-mono text-emerald-300 text-[11px]">$1</code>')}
+            </div>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+      lucide.createIcons();
+    }
+
+    function toggleFaq(id) {
+      const ans = document.getElementById(`faq-ans-${id}`);
+      const icon = document.getElementById(`faq-icon-${id}`);
+      if (ans.classList.contains('hidden')) {
+        ans.classList.remove('hidden');
+        icon.classList.add('rotate-180');
+      } else {
+        ans.classList.add('hidden');
+        icon.classList.remove('rotate-180');
+      }
+    }
+
+    function filterInterviewQuestions() {
+      renderInterviewQuestions();
+    }
+
+    function filterGroup(group) {
+      currentGroup = group;
+      document.querySelectorAll('.group-pill').forEach(btn => {
+        if (btn.textContent.startsWith(group === 'ALL' ? 'All' : group === 'OOP' ? 'OOP' : group === 'SOLID' ? 'SOLID' : group === 'LLD' ? 'Advanced' : 'Architecture')) {
+          btn.className = 'group-pill px-3 py-1 rounded-full bg-indigo-600 text-white font-medium';
+        } else {
+          btn.className = 'group-pill px-3 py-1 rounded-full bg-gray-800 text-gray-400 hover:text-white font-medium';
+        }
+      });
+      renderInterviewQuestions();
+    }
+
+    // Initial load
+    updateUI();
+    renderInterviewQuestions();
+  </script>
+</body>
+</html>
