@@ -176,6 +176,9 @@ classDiagram
     BankingService --> TransactionRepository : DIP
     BankingService --> FeeStrategy : Strategy Pattern
     TransferService --> Transaction : Generates Ledger
+    Transaction --> TransactionType : Has Type
+    Transaction --> TransactionStatus : Has Status
+    Transaction o-- Money : Holds Amount
 ```
 
 ---

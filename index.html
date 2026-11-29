@@ -175,14 +175,31 @@
 
         <!-- UML Class Diagram -->
         <div id="uml-class-diagram" class="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-xl">
-          <div class="flex items-center justify-between mb-4 border-b border-gray-800 pb-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 border-b border-gray-800 pb-3">
             <div class="flex items-center gap-2">
               <i data-lucide="git-fork" class="w-5 h-5 text-emerald-400"></i>
-              <h3 class="text-lg font-bold text-white">1. System Architecture & UML Class Diagram</h3>
+              <div>
+                <h3 class="text-lg font-bold text-white">1. System Architecture & UML Class Diagram</h3>
+                <p class="text-xs text-gray-400">Complete domain model: Encapsulation, Accounts, Strategies, Repositories, TransactionType & TransactionStatus</p>
+              </div>
             </div>
-            <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Domain Model</span>
+            <div class="flex items-center gap-2 self-end sm:self-auto">
+              <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">15 Entities</span>
+              <button onclick="zoomDiagram(0.15)" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs flex items-center gap-1 transition" title="Zoom In">
+                <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Zoom In</span>
+              </button>
+              <button onclick="zoomDiagram(-0.15)" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs flex items-center gap-1 transition" title="Zoom Out">
+                <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Zoom Out</span>
+              </button>
+              <button onclick="resetZoomDiagram()" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white text-xs transition">
+                Reset
+              </button>
+            </div>
           </div>
-          <div class="mermaid text-center overflow-x-auto">
+          <div id="class-diagram-wrapper" class="overflow-x-auto min-h-[300px] flex justify-center py-2">
+            <div class="mermaid text-center">
 classDiagram
     direction TB
 
@@ -199,14 +216,14 @@ classDiagram
     }
 
     class AccountStatus {
-        &lt;&lt;enumeration&gt;&gt;
+        <<enumeration>>
         ACTIVE
         FROZEN
         CLOSED
     }
 
     class TransactionType {
-        &lt;&lt;enumeration&gt;&gt;
+        <<enumeration>>
         DEPOSIT
         WITHDRAWAL
         TRANSFER_DEBIT
@@ -215,8 +232,25 @@ classDiagram
         FEE
     }
 
+    class TransactionStatus {
+        <<enumeration>>
+        PENDING
+        COMPLETED
+        FAILED
+        REVERSED
+    }
+
+    class Customer {
+        -str _customer_id
+        -str _name
+        -str _email
+        -str _phone
+        -datetime _created_at
+        +update_contact_info(email, phone)
+    }
+
     class Account {
-        &lt;&lt;abstract&gt;&gt;
+        <<abstract>>
         #str _account_id
         #str _customer_id
         #Money _balance
@@ -225,12 +259,13 @@ classDiagram
         #RLock _lock
         +balance : Money
         +status : AccountStatus
-        +deposit(amount, ref) Transaction
-        +withdraw(amount, ref) Transaction
+        +deposit(amount, ref, desc) Transaction
+        +withdraw(amount, ref, desc) Transaction
         +freeze()
         +activate()
         +close()
         #_validate_withdrawal_invariants(amount)*
+        +get_account_type()* str
     }
 
     class SavingsAccount {
@@ -239,12 +274,14 @@ classDiagram
         +minimum_balance : Money
         +interest_rate : Decimal
         #_validate_withdrawal_invariants(amount)
+        +get_account_type() str
     }
 
     class CurrentAccount {
         -Money _overdraft_limit
         +overdraft_limit : Money
         #_validate_withdrawal_invariants(amount)
+        +get_account_type() str
     }
 
     class Transaction {
@@ -255,27 +292,86 @@ classDiagram
         +datetime timestamp
         +TransactionStatus status
         +str reference_id
+        +str description
+        +str failure_reason
     }
 
     class AccountRepository {
-        &lt;&lt;interface&gt;&gt;
+        <<interface>>
         +save(account)*
         +get_by_id(account_id)* Account
+        +get_by_customer_id(customer_id)* List
         +update(account)*
+        +all()* List
+    }
+
+    class TransactionRepository {
+        <<interface>>
+        +save(transaction)*
+        +get_by_id(transaction_id)* Transaction
+        +get_by_account_id(account_id)* List
+        +get_by_reference_id(reference_id)* List
+    }
+
+    class SQLiteRepository {
+        -Connection _conn
+        -Lock _lock
+    }
+
+    class InMemoryAccountRepository {
+        -dict _accounts
+        -Lock _lock
+    }
+
+    class InterestStrategy {
+        <<interface>>
+        +calculate_interest(balance)* Money
+    }
+
+    class FeeStrategy {
+        <<interface>>
+        +calculate_fee(amount, current_balance)* Money
     }
 
     class TransferService {
         -AccountRepository _account_repo
         -TransactionRepository _tx_repo
+        -NotificationSubject _notification_subject
         +transfer(from_id, to_id, amount, idempotency_key) Tuple
     }
 
-    Account &lt;|-- SavingsAccount
-    Account &lt;|-- CurrentAccount
-    Account o-- Money
-    Account --&gt; AccountStatus
-    TransferService --&gt; AccountRepository
-    TransferService --&gt; Transaction
+    class BankingService {
+        -AccountRepository _account_repo
+        -TransactionRepository _tx_repo
+        -AccountService _account_service
+        -TransferService _transfer_service
+        -InterestService _interest_service
+        +register_customer() Customer
+        +create_savings_account() SavingsAccount
+        +create_current_account() CurrentAccount
+        +deposit() Transaction
+        +withdraw() Transaction
+        +transfer() Tuple
+        +apply_interest() Transaction
+    }
+
+    Account <|-- SavingsAccount : Inheritance
+    Account <|-- CurrentAccount : Inheritance
+    Account o-- Money : Holds
+    Account --> AccountStatus : Has State
+    Customer "1" -- "*" Account : Owns
+    AccountRepository <|.. InMemoryAccountRepository : Implements
+    AccountRepository <|.. SQLiteRepository : Implements
+    TransactionRepository <|.. SQLiteRepository : Implements
+    BankingService --> TransferService : Delegates
+    BankingService --> AccountRepository : DIP
+    BankingService --> TransactionRepository : DIP
+    BankingService --> FeeStrategy : Strategy Pattern
+    TransferService --> Transaction : Generates Ledger
+    Transaction --> TransactionType : Has Type
+    Transaction --> TransactionStatus : Has Status
+    Transaction o-- Money : Holds Amount
+            </div>
           </div>
         </div>
 
@@ -711,6 +807,25 @@ first_acc, second_acc = (from_acc, to_acc) <span class="text-amber-400">if</span
         tertiaryColor: '#1f2937'
       }
     });
+
+    // Diagram Zoom Controls
+    let classDiagramZoom = 1.0;
+    function zoomDiagram(delta) {
+      classDiagramZoom = Math.max(0.5, Math.min(2.2, classDiagramZoom + delta));
+      const svg = document.querySelector('#class-diagram-wrapper svg');
+      if (svg) {
+        svg.style.transform = `scale(${classDiagramZoom})`;
+        svg.style.transformOrigin = 'top center';
+        svg.style.transition = 'transform 0.15s ease-out';
+      }
+    }
+    function resetZoomDiagram() {
+      classDiagramZoom = 1.0;
+      const svg = document.querySelector('#class-diagram-wrapper svg');
+      if (svg) {
+        svg.style.transform = 'scale(1)';
+      }
+    }
 
     // Tab Switching
     function switchTab(tabId) {
