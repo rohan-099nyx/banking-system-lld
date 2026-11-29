@@ -120,7 +120,7 @@
       <!-- GitHub Action Link -->
       <div class="flex items-center space-x-3">
         <a id="github-repo-link" href="https://github.com/rohan-099nyx/banking-system-lld" target="_blank" class="flex items-center space-x-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition">
-          <i data-lucide="github" class="w-4 h-4"></i>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
           <span class="hidden md:inline">GitHub Repository</span>
         </a>
       </div>
@@ -199,178 +199,11 @@
             </div>
           </div>
           <div id="class-diagram-wrapper" class="overflow-x-auto min-h-[300px] flex justify-center py-2">
-            <div class="mermaid text-center">
-classDiagram
-    direction TB
-
-    class Money {
-        -Decimal _amount
-        -str _currency
-        +amount : Decimal
-        +currency : str
-        +is_positive() bool
-        +is_negative() bool
-        +__add__(Money) Money
-        +__sub__(Money) Money
-        +__mul__(factor) Money
-    }
-
-    class AccountStatus {
-        <<enumeration>>
-        ACTIVE
-        FROZEN
-        CLOSED
-    }
-
-    class TransactionType {
-        <<enumeration>>
-        DEPOSIT
-        WITHDRAWAL
-        TRANSFER_DEBIT
-        TRANSFER_CREDIT
-        INTEREST
-        FEE
-    }
-
-    class TransactionStatus {
-        <<enumeration>>
-        PENDING
-        COMPLETED
-        FAILED
-        REVERSED
-    }
-
-    class Customer {
-        -str _customer_id
-        -str _name
-        -str _email
-        -str _phone
-        -datetime _created_at
-        +update_contact_info(email, phone)
-    }
-
-    class Account {
-        <<abstract>>
-        #str _account_id
-        #str _customer_id
-        #Money _balance
-        #str _currency
-        #AccountStatus _status
-        #RLock _lock
-        +balance : Money
-        +status : AccountStatus
-        +deposit(amount, ref, desc) Transaction
-        +withdraw(amount, ref, desc) Transaction
-        +freeze()
-        +activate()
-        +close()
-        #_validate_withdrawal_invariants(amount)*
-        +get_account_type()* str
-    }
-
-    class SavingsAccount {
-        -Money _minimum_balance
-        -Decimal _interest_rate
-        +minimum_balance : Money
-        +interest_rate : Decimal
-        #_validate_withdrawal_invariants(amount)
-        +get_account_type() str
-    }
-
-    class CurrentAccount {
-        -Money _overdraft_limit
-        +overdraft_limit : Money
-        #_validate_withdrawal_invariants(amount)
-        +get_account_type() str
-    }
-
-    class Transaction {
-        +str transaction_id
-        +str account_id
-        +TransactionType type
-        +Money amount
-        +datetime timestamp
-        +TransactionStatus status
-        +str reference_id
-        +str description
-        +str failure_reason
-    }
-
-    class AccountRepository {
-        <<interface>>
-        +save(account)*
-        +get_by_id(account_id)* Account
-        +get_by_customer_id(customer_id)* List
-        +update(account)*
-        +all()* List
-    }
-
-    class TransactionRepository {
-        <<interface>>
-        +save(transaction)*
-        +get_by_id(transaction_id)* Transaction
-        +get_by_account_id(account_id)* List
-        +get_by_reference_id(reference_id)* List
-    }
-
-    class SQLiteRepository {
-        -Connection _conn
-        -Lock _lock
-    }
-
-    class InMemoryAccountRepository {
-        -dict _accounts
-        -Lock _lock
-    }
-
-    class InterestStrategy {
-        <<interface>>
-        +calculate_interest(balance)* Money
-    }
-
-    class FeeStrategy {
-        <<interface>>
-        +calculate_fee(amount, current_balance)* Money
-    }
-
-    class TransferService {
-        -AccountRepository _account_repo
-        -TransactionRepository _tx_repo
-        -NotificationSubject _notification_subject
-        +transfer(from_id, to_id, amount, idempotency_key) Tuple
-    }
-
-    class BankingService {
-        -AccountRepository _account_repo
-        -TransactionRepository _tx_repo
-        -AccountService _account_service
-        -TransferService _transfer_service
-        -InterestService _interest_service
-        +register_customer() Customer
-        +create_savings_account() SavingsAccount
-        +create_current_account() CurrentAccount
-        +deposit() Transaction
-        +withdraw() Transaction
-        +transfer() Tuple
-        +apply_interest() Transaction
-    }
-
-    Account <|-- SavingsAccount : Inheritance
-    Account <|-- CurrentAccount : Inheritance
-    Account o-- Money : Holds
-    Account --> AccountStatus : Has State
-    Customer "1" -- "*" Account : Owns
-    AccountRepository <|.. InMemoryAccountRepository : Implements
-    AccountRepository <|.. SQLiteRepository : Implements
-    TransactionRepository <|.. SQLiteRepository : Implements
-    BankingService --> TransferService : Delegates
-    BankingService --> AccountRepository : DIP
-    BankingService --> TransactionRepository : DIP
-    BankingService --> FeeStrategy : Strategy Pattern
-    TransferService --> Transaction : Generates Ledger
-    Transaction --> TransactionType : Has Type
-    Transaction --> TransactionStatus : Has Status
-    Transaction o-- Money : Holds Amount
+            <div id="class-diagram-container" class="w-full flex justify-center">
+              <div class="text-xs text-gray-500 flex items-center gap-2 py-8">
+                <div class="animate-spin rounded-full h-4 w-4 border-2 border-emerald-500 border-t-transparent"></div>
+                Rendering Architecture Class Diagram...
+              </div>
             </div>
           </div>
         </div>
@@ -386,15 +219,7 @@ classDiagram
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-teal-500/10 text-teal-400 border border-teal-500/20">State Pattern</span>
             </div>
-            <div class="mermaid text-center overflow-x-auto">
-stateDiagram-v2
-    [*] --> ACTIVE : Account Created
-    ACTIVE --> FROZEN : Compliance/Fraud Hold
-    FROZEN --> ACTIVE : Verification Completed
-    ACTIVE --> CLOSED : Customer Closes Account
-    FROZEN --> CLOSED : Compliance Termination
-    CLOSED --> [*] : Terminal State (Immutable)
-            </div>
+            <div id="state-diagram-container" class="overflow-x-auto min-h-[220px] flex justify-center py-2"></div>
           </div>
 
           <!-- Sequence Diagram -->
@@ -406,29 +231,7 @@ stateDiagram-v2
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">Lock Ordering</span>
             </div>
-            <div class="mermaid text-center overflow-x-auto">
-sequenceDiagram
-    autonumber
-    actor Client
-    participant Service as TransferService
-    participant AccA as Account A
-    participant AccB as Account B
-    
-    Client->>Service: transfer(A, B, amount)
-    Note over Service: Lock min(A.id, B.id) first
-    Service->>AccA: acquire lock
-    Service->>AccB: acquire lock
-    Service->>AccA: withdraw(amount)
-    alt Credit Succeeds
-        Service->>AccB: deposit(amount)
-        Note over Service: Commit & Record Ledger
-    else Credit Fails (e.g. B frozen)
-        Service->>AccA: deposit(amount) [ROLLBACK DEBIT]
-        Note over Service: All-or-nothing atomicity preserved!
-    end
-    Service->>AccB: release lock
-    Service->>AccA: release lock
-            </div>
+            <div id="sequence-diagram-container" class="overflow-x-auto min-h-[220px] flex justify-center py-2"></div>
           </div>
         </div>
 
@@ -782,8 +585,9 @@ first_acc, second_acc = (from_acc, to_acc) <span class="text-amber-400">if</span
     <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
       <p>Banking System LLD — SDE-2 Preparation Challenge & Reference Design</p>
       <div class="flex items-center gap-4">
-        <a href="https://github.com/rohan-099nyx/banking-system-lld" target="_blank" class="hover:text-gray-300 flex items-center gap-1">
-          <i data-lucide="github" class="w-3.5 h-3.5"></i> GitHub Repo
+        <a href="https://github.com/rohan-099nyx/banking-system-lld" target="_blank" class="hover:text-gray-300 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+          <span>GitHub Repo</span>
         </a>
         <span>Python 3.14 · Pytest 9.0.2</span>
       </div>
@@ -795,7 +599,7 @@ first_acc, second_acc = (from_acc, to_acc) <span class="text-amber-400">if</span
     // Initialize Lucide & Mermaid
     lucide.createIcons();
     mermaid.initialize({
-      startOnLoad: true,
+      startOnLoad: false,
       theme: 'dark',
       themeVariables: {
         darkMode: true,
@@ -808,11 +612,241 @@ first_acc, second_acc = (from_acc, to_acc) <span class="text-amber-400">if</span
       }
     });
 
+    const CLASS_DIAGRAM_SRC = `classDiagram
+    direction TB
+
+    class Money {
+        -Decimal _amount
+        -str _currency
+        +amount : Decimal
+        +currency : str
+        +is_positive() bool
+        +is_negative() bool
+        +__add__(Money) Money
+        +__sub__(Money) Money
+        +__mul__(factor) Money
+    }
+
+    class AccountStatus {
+        <<enumeration>>
+        ACTIVE
+        FROZEN
+        CLOSED
+    }
+
+    class TransactionType {
+        <<enumeration>>
+        DEPOSIT
+        WITHDRAWAL
+        TRANSFER_DEBIT
+        TRANSFER_CREDIT
+        INTEREST
+        FEE
+    }
+
+    class TransactionStatus {
+        <<enumeration>>
+        PENDING
+        COMPLETED
+        FAILED
+        REVERSED
+    }
+
+    class Customer {
+        -str _customer_id
+        -str _name
+        -str _email
+        -str _phone
+        -datetime _created_at
+        +update_contact_info(email, phone)
+    }
+
+    class Account {
+        <<abstract>>
+        #str _account_id
+        #str _customer_id
+        #Money _balance
+        #str _currency
+        #AccountStatus _status
+        #RLock _lock
+        +balance : Money
+        +status : AccountStatus
+        +deposit(amount, ref, desc) Transaction
+        +withdraw(amount, ref, desc) Transaction
+        +freeze()
+        +activate()
+        +close()
+        #_validate_withdrawal_invariants(amount)*
+        +get_account_type()* str
+    }
+
+    class SavingsAccount {
+        -Money _minimum_balance
+        -Decimal _interest_rate
+        +minimum_balance : Money
+        +interest_rate : Decimal
+        #_validate_withdrawal_invariants(amount)
+        +get_account_type() str
+    }
+
+    class CurrentAccount {
+        -Money _overdraft_limit
+        +overdraft_limit : Money
+        #_validate_withdrawal_invariants(amount)
+        +get_account_type() str
+    }
+
+    class Transaction {
+        +str transaction_id
+        +str account_id
+        +TransactionType type
+        +Money amount
+        +datetime timestamp
+        +TransactionStatus status
+        +str reference_id
+        +str description
+        +str failure_reason
+    }
+
+    class AccountRepository {
+        <<interface>>
+        +save(account)*
+        +get_by_id(account_id)* Account
+        +get_by_customer_id(customer_id)* List
+        +update(account)*
+        +all()* List
+    }
+
+    class TransactionRepository {
+        <<interface>>
+        +save(transaction)*
+        +get_by_id(transaction_id)* Transaction
+        +get_by_account_id(account_id)* List
+        +get_by_reference_id(reference_id)* List
+    }
+
+    class SQLiteRepository {
+        -Connection _conn
+        -Lock _lock
+    }
+
+    class InMemoryAccountRepository {
+        -dict _accounts
+        -Lock _lock
+    }
+
+    class InterestStrategy {
+        <<interface>>
+        +calculate_interest(balance)* Money
+    }
+
+    class FeeStrategy {
+        <<interface>>
+        +calculate_fee(amount, current_balance)* Money
+    }
+
+    class TransferService {
+        -AccountRepository _account_repo
+        -TransactionRepository _tx_repo
+        -NotificationSubject _notification_subject
+        +transfer(from_id, to_id, amount, idempotency_key) Tuple
+    }
+
+    class BankingService {
+        -AccountRepository _account_repo
+        -TransactionRepository _tx_repo
+        -AccountService _account_service
+        -TransferService _transfer_service
+        -InterestService _interest_service
+        +register_customer() Customer
+        +create_savings_account() SavingsAccount
+        +create_current_account() CurrentAccount
+        +deposit() Transaction
+        +withdraw() Transaction
+        +transfer() Tuple
+        +apply_interest() Transaction
+    }
+
+    Account <|-- SavingsAccount : Inheritance
+    Account <|-- CurrentAccount : Inheritance
+    Account o-- Money : Holds
+    Account --> AccountStatus : Has State
+    Customer "1" -- "*" Account : Owns
+    AccountRepository <|.. InMemoryAccountRepository : Implements
+    AccountRepository <|.. SQLiteRepository : Implements
+    TransactionRepository <|.. SQLiteRepository : Implements
+    BankingService --> TransferService : Delegates
+    BankingService --> AccountRepository : DIP
+    BankingService --> TransactionRepository : DIP
+    BankingService --> FeeStrategy : Strategy Pattern
+    TransferService --> Transaction : Generates Ledger
+    Transaction --> TransactionType : Has Type
+    Transaction --> TransactionStatus : Has Status
+    Transaction o-- Money : Holds Amount`;
+
+    const STATE_DIAGRAM_SRC = `stateDiagram-v2
+    [*] --> ACTIVE : Account Created
+    ACTIVE --> FROZEN : Compliance/Fraud Hold
+    FROZEN --> ACTIVE : Verification Completed
+    ACTIVE --> CLOSED : Customer Closes Account
+    FROZEN --> CLOSED : Compliance Termination
+    CLOSED --> [*] : Terminal State (Immutable)`;
+
+    const SEQUENCE_DIAGRAM_SRC = `sequenceDiagram
+    autonumber
+    actor Client
+    participant Service as TransferService
+    participant AccA as Account A
+    participant AccB as Account B
+    
+    Client->>Service: transfer(A, B, amount)
+    Note over Service: Lock min(A.id, B.id) first
+    Service->>AccA: acquire lock
+    Service->>AccB: acquire lock
+    Service->>AccA: withdraw(amount)
+    alt Credit Succeeds
+        Service->>AccB: deposit(amount)
+        Note over Service: Commit & Record Ledger
+    else Credit Fails (e.g. B frozen)
+        Service->>AccA: deposit(amount) [ROLLBACK DEBIT]
+        Note over Service: All-or-nothing atomicity preserved!
+    end
+    Service->>AccB: release lock
+    Service->>AccA: release lock`;
+
+    async function renderAllDiagrams() {
+      try {
+        const { svg } = await mermaid.render('classDiagramSvg', CLASS_DIAGRAM_SRC);
+        const container = document.getElementById('class-diagram-container');
+        if (container) container.innerHTML = svg;
+      } catch (err) {
+        console.error('Class diagram render error:', err);
+        const container = document.getElementById('class-diagram-container');
+        if (container) container.innerHTML = `<div class="p-4 text-xs text-red-400 font-mono">Render error: ${err.message}</div>`;
+      }
+
+      try {
+        const { svg } = await mermaid.render('stateDiagramSvg', STATE_DIAGRAM_SRC);
+        const container = document.getElementById('state-diagram-container');
+        if (container) container.innerHTML = svg;
+      } catch (err) {
+        console.error('State diagram render error:', err);
+      }
+
+      try {
+        const { svg } = await mermaid.render('sequenceDiagramSvg', SEQUENCE_DIAGRAM_SRC);
+        const container = document.getElementById('sequence-diagram-container');
+        if (container) container.innerHTML = svg;
+      } catch (err) {
+        console.error('Sequence diagram render error:', err);
+      }
+    }
+
     // Diagram Zoom Controls
     let classDiagramZoom = 1.0;
     function zoomDiagram(delta) {
       classDiagramZoom = Math.max(0.5, Math.min(2.2, classDiagramZoom + delta));
-      const svg = document.querySelector('#class-diagram-wrapper svg');
+      const svg = document.querySelector('#class-diagram-container svg');
       if (svg) {
         svg.style.transform = `scale(${classDiagramZoom})`;
         svg.style.transformOrigin = 'top center';
@@ -821,7 +855,7 @@ first_acc, second_acc = (from_acc, to_acc) <span class="text-amber-400">if</span
     }
     function resetZoomDiagram() {
       classDiagramZoom = 1.0;
-      const svg = document.querySelector('#class-diagram-wrapper svg');
+      const svg = document.querySelector('#class-diagram-container svg');
       if (svg) {
         svg.style.transform = 'scale(1)';
       }
@@ -1376,6 +1410,7 @@ first_acc, second_acc = (from_acc, to_acc) <span class="text-amber-400">if</span
     // Initial load
     updateUI();
     renderInterviewQuestions();
+    renderAllDiagrams();
   </script>
 </body>
 </html>
